@@ -82,7 +82,7 @@
         {
           "refId": "A",
           "datasource": { "type": "influxdb", "uid": "" },
-          "query": "from(bucket: \"ptt_sentiment\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"contrarian_index\")\n  |> filter(fn: (r) => r.source == \"ptt\")\n  |> filter(fn: (r) => r._field == \"euphoria_ratio\" or r._field == \"capitulation_ratio\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({r with _value: r.euphoria_ratio - r.capitulation_ratio}))"
+          "query": "from(bucket: \"ptt_sentiment\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"contrarian_index\")\n  |> filter(fn: (r) => r.source == \"ptt\")\n  |> filter(fn: (r) => r._field == \"euphoria_ratio\" or r._field == \"capitulation_ratio\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _value: r.euphoria_ratio - r.capitulation_ratio, _field: \"Fear & Greed\"}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
         }
       ]
     },
@@ -132,20 +132,23 @@
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" },
-          "custom": { "fillOpacity": 80 }
+          "custom": { "fillOpacity": 80 },
+          "displayName": "${__field.name}",
+          "unit": "none"
         },
         "overrides": []
       },
       "options": {
         "orientation": "horizontal",
         "xTickLabelRotation": 0,
-        "showValue": "always"
+        "showValue": "always",
+        "tooltip": { "mode": "single" }
       },
       "targets": [
         {
           "refId": "A",
           "datasource": { "type": "influxdb", "uid": "" },
-          "query": "from(bucket: \"ptt_sentiment\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"ticker_buzz\")\n  |> filter(fn: (r) => r.source == \"${source}\")\n  |> filter(fn: (r) => r._field == \"mentions\")\n  |> last()\n  |> group()\n  |> sort(columns: [\"_value\"], desc: true)\n  |> limit(n: 10)"
+          "query": "from(bucket: \"ptt_sentiment\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"ticker_buzz\")\n  |> filter(fn: (r) => r.source == \"${source}\")\n  |> filter(fn: (r) => r._field == \"mentions\")\n  |> last()\n  |> map(fn: (r) => ({r with _field: r.ticker}))\n  |> group()\n  |> sort(columns: [\"_value\"], desc: true)\n  |> limit(n: 10)\n  |> rename(columns: {_value: \"提及次數\"})"
         }
       ]
     },
@@ -210,19 +213,22 @@
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" },
-          "custom": { "fillOpacity": 80 }
+          "custom": { "fillOpacity": 80 },
+          "displayName": "${__field.name}",
+          "unit": "none"
         },
         "overrides": []
       },
       "options": {
         "orientation": "horizontal",
-        "showValue": "always"
+        "showValue": "always",
+        "tooltip": { "mode": "single" }
       },
       "targets": [
         {
           "refId": "A",
           "datasource": { "type": "influxdb", "uid": "" },
-          "query": "from(bucket: \"ptt_sentiment\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"sector_heat\")\n  |> filter(fn: (r) => r.source == \"ptt\")\n  |> filter(fn: (r) => r._field == \"mentions\")\n  |> last()\n  |> group()\n  |> sort(columns: [\"_value\"], desc: true)"
+          "query": "from(bucket: \"ptt_sentiment\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"sector_heat\")\n  |> filter(fn: (r) => r.source == \"ptt\")\n  |> filter(fn: (r) => r._field == \"mentions\")\n  |> last()\n  |> map(fn: (r) => ({r with _field: r.sector}))\n  |> group()\n  |> sort(columns: [\"_value\"], desc: true)\n  |> rename(columns: {_value: \"提及次數\"})"
         }
       ]
     },

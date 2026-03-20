@@ -16,6 +16,8 @@ import signal
 import sys
 import time
 
+from collections import Counter
+
 from ptt_scraper import (
     BuzzDetector,
     EntityMapper,
@@ -24,6 +26,7 @@ from ptt_scraper import (
     SentimentScorer,
     summarize_contrarian,
 )
+from ptt_scraper.buzz import _REDDIT_BUZZ_HISTORY_PATH
 from ptt_scraper.store import InfluxStore, validate_influxdb_env
 from reddit_scraper import RedditEntityMapper, RedditScraper, RedditSentimentScorer
 
@@ -200,6 +203,33 @@ def run_reddit(
             }
         )
     output["sentiment"] = results
+
+    # 異常熱度 (ticker buzz)
+    mention_counter: Counter[str] = Counter()
+    ticker_names: dict[str, str] = {}
+    for r in results:
+        for e in r["entities"]:
+            ticker = e["ticker"]
+            mention_counter[ticker] += 1
+            if e.get("name") and ticker not in ticker_names:
+                ticker_names[ticker] = e["name"]
+
+    detector = BuzzDetector(history_path=_REDDIT_BUZZ_HISTORY_PATH)
+    report = detector.analyze_from_counts(mention_counter, ticker_names, len(results))
+    detector.save_snapshot_from_counts(mention_counter)
+    output["buzz"] = {
+        "total_posts": report.total_posts,
+        "tickers": [
+            {
+                "ticker": t.ticker,
+                "name": t.name,
+                "mentions": t.mention_count,
+                "buzz_score": t.buzz_score,
+                "anomaly": t.is_anomaly,
+            }
+            for t in report.tickers
+        ],
+    }
 
     # 寫入 InfluxDB
     board_label = ",".join(scraper.subreddits)

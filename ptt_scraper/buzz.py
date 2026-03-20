@@ -20,6 +20,7 @@ from ptt_scraper.scraper import Post
 
 _DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 _BUZZ_HISTORY_PATH = _DATA_DIR / "buzz_history.json"
+_REDDIT_BUZZ_HISTORY_PATH = _DATA_DIR / "reddit_buzz_history.json"
 _TW_TZ = timezone(timedelta(hours=8))
 
 
@@ -61,10 +62,12 @@ class BuzzDetector:
         mapper: EntityMapper | None = None,
         anomaly_threshold: float = 2.0,
         history_window: int = 30,
+        history_path: Path | None = None,
     ):
         self.mapper = mapper or EntityMapper()
         self.anomaly_threshold = anomaly_threshold
         self.history_window = history_window
+        self._history_path = history_path or _BUZZ_HISTORY_PATH
         self.history = self._load_history()
 
     # ------------------------------------------------------------------
@@ -110,6 +113,36 @@ class BuzzDetector:
             anomalies=anomalies,
         )
 
+    def analyze_from_counts(
+        self,
+        mention_counter: Counter[str],
+        ticker_names: dict[str, str],
+        total_posts: int,
+    ) -> BuzzReport:
+        """從已計數的 mention 資料分析討論熱度（適用於 Reddit 等已提取實體的場景）。"""
+        tickers: list[TickerBuzz] = []
+        for ticker, count in mention_counter.most_common():
+            score = self._compute_buzz_score(ticker, count)
+            tickers.append(
+                TickerBuzz(
+                    ticker=ticker,
+                    name=ticker_names.get(ticker, ""),
+                    mention_count=count,
+                    buzz_score=round(score, 2),
+                    is_anomaly=score >= self.anomaly_threshold,
+                )
+            )
+        anomalies = [t for t in tickers if t.is_anomaly]
+        return BuzzReport(total_posts=total_posts, tickers=tickers, anomalies=anomalies)
+
+    def save_snapshot_from_counts(self, mention_counter: Counter[str]) -> None:
+        """將預先計數的 mention 資料存入歷史。"""
+        now = datetime.now(tz=_TW_TZ).isoformat(timespec="seconds")
+        snapshot = {"date": now, "mentions": dict(mention_counter)}
+        self.history.append(snapshot)
+        self.history = self.history[-self.history_window :]
+        self._save_history()
+
     def save_snapshot(self, posts: list[Post]) -> None:
         """將本次的提及次數存入歷史，供未來計算基線。"""
         mention_counter: Counter[str] = Counter()
@@ -151,13 +184,13 @@ class BuzzDetector:
         return float((current_count - mean) / std)
 
     def _load_history(self) -> list[dict]:
-        if not _BUZZ_HISTORY_PATH.exists():
+        if not self._history_path.exists():
             return []
-        with open(_BUZZ_HISTORY_PATH, encoding="utf-8") as f:
+        with open(self._history_path, encoding="utf-8") as f:
             data: list[dict] = json.load(f)
             return data
 
     def _save_history(self) -> None:
         _DATA_DIR.mkdir(parents=True, exist_ok=True)
-        with open(_BUZZ_HISTORY_PATH, "w", encoding="utf-8") as f:
+        with open(self._history_path, "w", encoding="utf-8") as f:
             json.dump(self.history, f, ensure_ascii=False, indent=2)

@@ -18,6 +18,7 @@ env/
 # 自動產生的資料檔，不進版控
 data/dynamic_aliases.json
 data/buzz_history.json
+data/reddit_buzz_history.json
 output/
 # Test / coverage artifacts
 .coverage
